@@ -57,20 +57,39 @@
     <link rel="stylesheet" href="glass.css" />
     <link rel="stylesheet" href="demo.css" />
     <link rel="stylesheet" href="controls.css" />
+
+    <!-- HTML2Canvas -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+    <!-- Demo Usage -->
+    <script type="module" src="src/demo.js"></script>
   </head>
   <body>
     <div id="demo-layout" class="demo-layout">
-      <div id="hello-row"></div>
-      <div id="controls-row" class="demo-row"></div>
-      <div id="container-row"></div>
-      <div id="standalone-row"></div>
+      <div id="hello-row">
+        <glass-button text="Hello 🍏" size="36" type="rounded" onclick="alert(`You clicked ${text}`)"></glass-button>
+      </div>
+      <div id="controls-row" class="demo-row">
+        <glass-button text="▶" size="32" type="circle" onclick="alert('Play clicked!')"></glass-button>
+        <glass-button text="⏺" size="32" type="circle" onclick="alert('Record clicked!')"></glass-button>
+        <glass-button text="⏭" size="32" type="circle" onclick="alert('Next clicked!')"></glass-button>
+      </div>
+      <div id="container-row">
+        <glass-container borderRadius="24" type="pill">
+          <glass-button text="Click Me!" size="24" type="pill" onclick="alert(`Button pressed: ${text}`)"></glass-button>
+          <glass-button text="✓" size="24" type="circle" onclick="alert(`glass button pressed: ${text}`)"></glass-button>
+        </glass-container>
+      </div>
+      <div id="standalone-row">
+        <glass-button text="Standalone" size="24" type="pill" onclick="alert(`Standalone button: ${text}`)"></glass-button>
+      </div>
     </div>
 
     <!-- Mobile Controls Toggle Button -->
-    <button id="mobile-controls-toggle" class="mobile-controls-toggle" aria-label="Toggle Controls Panel">
-      <span class="toggle-icon">⚙️</span>
-      <span class="toggle-text">Controls</span>
-    </button>
+    <glass-button id="mobile-controls-toggle" class="mobile-controls-toggle" aria-label="Toggle Controls Panel" type="pill" size="25" text="">
+      <div class="toggle-icon">⚙️</div>
+      Controls
+    </glass-button>
 
     <!-- Glass Effects Controls Panel -->
     <div id="glass-controls-container" class="glass-controls">
@@ -135,9 +154,7 @@
           <label> <input type="checkbox" id="hideButtonsToggle" /> Hide All Buttons </label>
         </div>
 
-        <div class="control-group control-group-button">
-          <button id="randomizeButton" class="randomize-button">🎲 Randomize Glass Effects</button>
-        </div>
+        <glass-button id="randomizeButton" class="randomize-button" size="12" type="rounded" text="">🎲 Randomize Glass Effects</glass-button>
       </div>
     </div>
 
@@ -314,17 +331,5 @@
         >
       </p>
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-
-    <!-- Liquid Glass JS Library -->
-    <script src="container.js"></script>
-    <script src="button.js"></script>
-
-    <!-- Glass Controls System -->
-    <script src="controls.js"></script>
-
-    <!-- Demo Usage -->
-    <script src="demo.js"></script>
   </body>
 </html>

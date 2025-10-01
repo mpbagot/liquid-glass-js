@@ -1,35 +1,59 @@
-class Button extends Container {
-  constructor(options = {}) {
-    const text = options.text || 'Button'
-    const fontSize = parseInt(options.size) || 48
-    const onClick = options.onClick || null
-    const type = options.type || 'rounded' // "rounded", "circle", or "pill"
-    const warp = options.warp !== undefined ? options.warp : false // Center warping disabled by default
-    const tintOpacity = options.tintOpacity !== undefined ? options.tintOpacity : 0.2
+import { Container } from './container.js'
 
-    // Call parent constructor (border radius will be set in setSizeFromText)
-    super({
-      borderRadius: fontSize,
-      type: type,
-      tintOpacity: tintOpacity
-    })
+export class Button extends Container {
+  static observedAttributes = ['borderradius', 'border-radius', 'type', 'tintOpacity', 'tint-opacity', 'text', 'size', 'warp', 'onclick']
+
+  static fromOptions (options) {
+    const button = document.createElement('div', { is: 'glass-button' })
+    button.setAttribute('type', options.type ?? 'rounded')
+    button.setAttribute('size', String(options.size ?? 48))
+    button.setAttribute('borderRadius', String(options.borderRadius ?? 48))
+    button.setAttribute('tintOpacity', String(options.tintOpacity ?? 0.2))
+    button.setAttribute('warp', options.warp ? 'true' : 'false')
+    button.setAttribute('text', options.text ?? 'Button')
+
+    return button
+  }
+
+  constructor() {
+    super()
+
+    const fontSize = parseInt(this.getAttribute('size') ?? '48') || 48
+    this.setAttribute('borderRadius', String(fontSize))
+
+    const text = this.getAttribute('text') ?? 'Button'
+    const warp = !!this.getAttribute('warp') // Center warping disabled by default
 
     this.text = text
     this.fontSize = fontSize
-    this.onClick = onClick
-    this.type = type
     this.warp = warp
-    this.parent = null // Will be set if added to container
+    this.parent = this.parentNode instanceof Container ? this.parentNode : null
     this.isNestedGlass = false
+    this.setupAsNestedGlass()
 
     // Add button-specific styling and content
-    this.element.classList.add('glass-button')
+    this.classList.add('glass-button')
     if (this.type === 'circle') {
-      this.element.classList.add('glass-button-circle')
+      this.classList.add('glass-button-circle')
     }
     this.createTextElement()
-    this.setupClickHandler()
-    this.setSizeFromText()
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    super.attributeChangedCallback(name, oldValue, newValue)
+    switch (name) {
+      case 'text':
+        this.text = newValue ?? 'Button'
+        this.refreshTextElement()
+        break
+      case 'size':
+        this.fontSize = parseInt(newValue ?? '48')
+        this.refreshTextElement()
+        break
+      case 'warp':
+        this.warp = newValue === 'true'
+        break
+    }
   }
 
   setSizeFromText() {
@@ -44,32 +68,32 @@ class Button extends Container {
       this.borderRadius = circleSize / 2 // 50% for perfect circle
 
       // Force exact square dimensions for circles
-      this.element.style.width = width + 'px'
-      this.element.style.height = height + 'px'
-      this.element.style.minWidth = width + 'px'
-      this.element.style.minHeight = height + 'px'
-      this.element.style.maxWidth = width + 'px'
-      this.element.style.maxHeight = height + 'px'
+      this.style.width = width + 'px'
+      this.style.height = height + 'px'
+      this.style.minWidth = width + 'px'
+      this.style.minHeight = height + 'px'
+      this.style.maxWidth = width + 'px'
+      this.style.maxHeight = height + 'px'
     } else if (this.type === 'pill') {
       // For pill buttons, calculate height first, then set border radius to half height for true capsule shape
       const textMetrics = Button.measureText(this.text, this.fontSize)
       width = Math.ceil(textMetrics.width + this.fontSize * 2)
       height = Math.ceil(this.fontSize + this.fontSize * 1.2) // Slightly less padding for pills
       this.borderRadius = height / 2 // Half height for perfect capsule proportions
-      this.element.style.minWidth = width + 'px'
-      this.element.style.minHeight = height + 'px'
+      this.style.minWidth = width + 'px'
+      this.style.minHeight = height + 'px'
     } else {
       // For rounded buttons, calculate dimensions from text
       const textMetrics = Button.measureText(this.text, this.fontSize)
       width = Math.ceil(textMetrics.width + this.fontSize * 2)
       height = Math.ceil(this.fontSize + this.fontSize * 1.5)
       this.borderRadius = this.fontSize
-      this.element.style.minWidth = width + 'px'
-      this.element.style.minHeight = height + 'px'
+      this.style.minWidth = width + 'px'
+      this.style.minHeight = height + 'px'
     }
 
     // Apply border radius to element
-    this.element.style.borderRadius = this.borderRadius + 'px'
+    this.style.borderRadius = this.borderRadius + 'px'
 
     // Update canvas border radius to match
     if (this.canvas) {
@@ -100,10 +124,8 @@ class Button extends Container {
       this.height = height
 
       // Force exact pill dimensions for perfect capsule rendering
-      this.element.style.width = width + 'px'
-      this.element.style.height = height + 'px'
-      this.element.style.maxWidth = width + 'px'
-      this.element.style.maxHeight = height + 'px'
+      this.style.height = height + 'px'
+      this.style.maxHeight = height + 'px'
 
       if (this.canvas) {
         this.canvas.width = width
@@ -129,7 +151,8 @@ class Button extends Container {
       this.isNestedGlass = true
       // Reinitialize with nested glass shader when parent is ready
       if (this.webglInitialized) {
-        this.initWebGL()
+        // nested glass doesn't need an image element, so we pass an empty object
+        this.initWebGL({})
       }
     }
   }
@@ -137,30 +160,29 @@ class Button extends Container {
   static measureText(text, fontSize) {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
-    ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`
-    return ctx.measureText(text)
+    if (ctx) {
+      ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`
+      return ctx.measureText(text)
+    }
+    return { width: -1 }
   }
 
   createTextElement() {
     this.textElement = document.createElement('div')
     this.textElement.className = 'glass-button-text'
-    this.textElement.textContent = this.text
-    this.textElement.style.fontSize = this.fontSize + 'px'
+    this.refreshTextElement()
 
-    this.element.appendChild(this.textElement)
+    this.appendChild(this.textElement)
   }
 
-  setupClickHandler() {
-    if (this.onClick && this.element) {
-      this.element.addEventListener('click', e => {
-        e.preventDefault()
-        this.onClick(this.text)
-      })
-    }
+  refreshTextElement() {
+    this.textElement.textContent = this.text
+    this.textElement.style.fontSize = this.fontSize + 'px'
+    this.setSizeFromText()
   }
 
   // Override initWebGL to choose between standalone and nested glass
-  initWebGL() {
+  initWebGL(img) {
     if (!Container.pageSnapshot || !this.gl) return
 
     if (this.parent && this.isNestedGlass) {
@@ -168,12 +190,50 @@ class Button extends Container {
       this.initNestedGlass()
     } else {
       // Use standalone glass (page snapshot)
-      super.initWebGL()
+      super.initWebGL(img)
+    }
+  }
+
+  updateWebGL(img) {
+    if (!Container.pageSnapshot || !this.gl) return
+
+    // For standalone glass elements, update with new page snapshot
+    const gl = this.gl_refs.gl
+    if (gl) {
+      if (this.parent && this.parent.canvas) {
+        const containerCanvas = this.parent.canvas
+
+        // Resize the button's texture to match new container canvas size
+        gl.bindTexture(gl.TEXTURE_2D, this.gl_refs.texture ?? null)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          containerCanvas.width,
+          containerCanvas.height,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          null
+        )
+
+        // Update texture size uniform to new container dimensions
+        gl.uniform2f(this.gl_refs.textureSizeLoc, containerCanvas.width, containerCanvas.height)
+
+        // Update container size uniform for sampling calculations
+        if (this.gl_refs.containerSizeLoc) {
+          gl.uniform2f(this.gl_refs.containerSizeLoc, this.parent.width, this.parent.height)
+        }
+
+        console.log(`Updated nested button texture: ${containerCanvas.width}x${containerCanvas.height}`)
+      } else {
+        super.updateWebGL(img)
+      }
     }
   }
 
   initNestedGlass() {
-    if (!this.parent.webglInitialized) {
+    if (!this.parent?.webglInitialized) {
       // Parent not ready, wait and try again
       setTimeout(() => this.initNestedGlass(), 100)
       return
@@ -185,6 +245,9 @@ class Button extends Container {
   }
 
   setupDynamicNestedShader() {
+    if (!this.gl || !this.canvas) {
+      throw new Error('WebGL rendering context is not available')
+    }
     const gl = this.gl
 
     const vsSource = `
@@ -437,7 +500,7 @@ class Button extends Container {
         vec3 secondTinted = mix(color.rgb, sampledGradient, u_tintOpacity * 0.4);
         
         // Button highlighting/shadow system
-        vec3 buttonTopTint = vec3(1.08, 1.08, 1.08);    
+        vec3 buttonTopTint = vec3(1.08, 1.08, 1.08);
         vec3 buttonBottomTint = vec3(0.92, 0.92, 0.92); 
         vec3 buttonGradient = mix(buttonTopTint, buttonBottomTint, gradientPosition);
         vec3 finalTinted = secondTinted * buttonGradient;
@@ -498,6 +561,9 @@ class Button extends Container {
     gl.bindTexture(gl.TEXTURE_2D, texture)
 
     // Initialize with parent container's current canvas size
+    if (!this.parent?.canvas) {
+      throw new Error('Parent container canvas is uninitialised')
+    }
     const containerCanvas = this.parent.canvas
     gl.texImage2D(
       gl.TEXTURE_2D,
@@ -588,7 +654,9 @@ class Button extends Container {
 
   startNestedRenderLoop() {
     const render = () => {
-      if (!this.gl_refs.gl || !this.parent) return
+      if (!this.gl_refs.gl || !this.parent || !this.parent.canvas) {
+        return
+      }
 
       const gl = this.gl_refs.gl
 
@@ -608,13 +676,11 @@ class Button extends Container {
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
-    // Render every frame to keep sampling parent's live output
-    const animationLoop = () => {
-      render()
-      requestAnimationFrame(animationLoop)
-    }
+    render()
 
-    animationLoop()
+    // We only need to re-render on scroll, same as the container. We just delay by a frame
+    const handleScroll = () => requestAnimationFrame(() => render())
+    window.addEventListener('scroll', handleScroll, { passive: true })
 
     // Store render function for external calls
     this.render = render

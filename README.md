@@ -4,7 +4,7 @@
   
   **Apple Liquid Glass-inspired glass effects for the web**
   
-  *A WebGL-powered library bringing sophisticated glass JS components with real-time refraction, blur, and masking*
+  *A WebGL-powered library bringing sophisticated glass Web Components with real-time refraction, blur, and masking*
 
 **[🌐 Live Demo](https://dashersw.github.io/liquid-glass-js/)** | **[📚 Documentation](#-api-reference)** | **[🚀 Quick Start](#-quick-start)**
 
@@ -42,57 +42,28 @@
   </head>
   <body>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-    <script src="container.js"></script>
-    <script src="button.js"></script>
-
-    <script>
-      // Create a glass button
-      const button = new Button({
-        text: 'Click Me!',
-        size: 32,
-        type: 'rounded',
-        onClick: () => alert('Hello Glass!')
-      })
-
-      document.body.appendChild(button.element)
-    </script>
+    <script type="module" src="dist/index.js"></script>
+    <glass-button text="Click me!" size="32" type="rounded" onclick="alert('Hello Glass!')"></glass-button>
   </body>
 </html>
 ```
 
 ### Container with Nested Glass
 
-```javascript
-// Create a glass container
-const container = new Container({
-  borderRadius: 24,
-  type: 'pill',
-  tintOpacity: 0.3
-})
-
-// Add glass buttons to container
-const button1 = new Button({
-  text: 'Action',
-  size: 24,
-  type: 'pill'
-})
-
-const button2 = new Button({
-  text: '✓',
-  size: 24,
-  type: 'circle'
-})
-
-container.addChild(button1)
-container.addChild(button2)
-document.body.appendChild(container.element)
+```html
+<!-- Create a glass container. Note that you can use kebab or camelCase for options -->
+<glass-container border-radius="24" type="pill" tintOpacity="0.3">
+  <!-- Add glass buttons to container -->
+  <glass-button text="Action" size="24" type="pill"></glass-button>
+  <glass-button text="✓" size="24" type="circle"></glass-button>
+</glass-container>
 ```
 
 ## 📚 API Reference
 
 ### Container Class
 
-#### Constructor Options
+#### Element Attributes
 
 | Option         | Type     | Default     | Description                                      |
 | -------------- | -------- | ----------- | ------------------------------------------------ |
@@ -104,7 +75,7 @@ document.body.appendChild(container.element)
 
 ```javascript
 // Add child element (enables nested glass)
-container.addChild(childElement)
+container.appendChild(childElement)
 
 // Remove child element
 container.removeChild(childElement)
@@ -117,29 +88,32 @@ container.updateSizeFromDOM()
 
 Extends `Container` with button-specific functionality.
 
-#### Constructor Options
+#### Element Attributes
 
 | Option        | Type       | Default     | Description                                      |
 | ------------- | ---------- | ----------- | ------------------------------------------------ |
 | `text`        | `string`   | `'Button'`  | Button text content                              |
 | `size`        | `number`   | `48`        | Font size in pixels                              |
 | `type`        | `string`   | `'rounded'` | Shape type: `'rounded'`, `'circle'`, or `'pill'` |
-| `onClick`     | `function` | `null`      | Click event handler                              |
 | `warp`        | `boolean`  | `false`     | Enable center distortion effect                  |
 | `tintOpacity` | `number`   | `0.2`       | Tint overlay opacity (0-1)                       |
 
 #### Example
 
+```html
+<glass-button text="Save Changes" size="28" type="pill" tint-opacity="0.4" warp="true" onclick="console.log(`${text} was clicked!`)"></glass-button>
+```
+
 ```javascript
-const button = new Button({
+const button = Button.fromOptions({
   text: 'Save Changes',
   size: 28,
   type: 'pill',
   tintOpacity: 0.4,
-  warp: true,
-  onClick: text => {
-    console.log(`${text} was clicked!`)
-  }
+  warp: true
+})
+button.addEventListener('click', text => {
+  console.log(`${text} was clicked!`)
 })
 ```
 
@@ -173,43 +147,46 @@ window.glassControls = {
   tintOpacity: 0.3
 }
 
-// Update all instances
-function updateAllGlassInstances() {
-  Container.instances.forEach(instance => {
-    if (instance.gl_refs && instance.gl_refs.gl) {
-      const gl = instance.gl_refs.gl
-      gl.uniform1f(instance.gl_refs.edgeIntensityLoc, window.glassControls.edgeIntensity)
-      // ... update other uniforms
-      if (instance.render) instance.render()
-    }
-  })
-}
+// Update all instances to use the current glassControls values
+function updateAllGlassInstances();
 ```
 
 ### Shape Types
 
 #### Rounded Rectangle
+```html
+<!-- Custom radius -->
+<glass-button size="16" type="rounded"></glass-button>
+```
 
 ```javascript
-const rounded = new Button({
+const button = Button.fromOptions({
   type: 'rounded',
   borderRadius: 16 // Custom radius
 })
 ```
 
 #### Perfect Circle
+```html
+<!-- Determines circle diameter -->
+<glass-button size="32" type="circle"></glass-button>
+```
 
 ```javascript
-const circle = new Button({
+const button = Button.fromOptions({
   type: 'circle',
   size: 32 // Determines circle diameter
 })
 ```
 
 #### Pill/Capsule
+```html
+<!-- Auto-sizing -->
+<glass-button text="Elongated Button" type="pill"></glass-button>
+```
 
 ```javascript
-const pill = new Button({
+const button = Button.fromOptions({
   type: 'pill',
   text: 'Elongated Button' // Auto-sizing
 })
@@ -335,41 +312,58 @@ No build step required! The library uses vanilla JavaScript and can be used dire
 
 ### Navigation Bar
 
+```html
+<glass-container type="rounded" border-radius="20" tint-opacity="0.1">
+  <glass-button text="Home" size="16" type="pill" onclick="navigate(text)"></glass-button>
+  <glass-button text="About" size="16" type="pill" onclick="navigate(text)"></glass-button>
+  <glass-button text="Contact" size="16" type="pill" onclick="navigate(text)"></glass-button>
+</glass-container>
+```
+
 ```javascript
-const navContainer = new Container({
+const navContainer = Container.fromOptions({
   type: 'rounded',
   borderRadius: 20,
   tintOpacity: 0.1
 })
 
 ;['Home', 'About', 'Contact'].forEach(text => {
-  const navButton = new Button({
+  const navButton = Button.fromOptions({
     text: text,
     size: 16,
-    type: 'pill',
-    onClick: text => navigate(text)
+    type: 'pill'
   })
-  navContainer.addChild(navButton)
+  navButton.addEventListener('click', text => navigate(text))
+
+  navContainer.appendChild(navButton)
 })
 ```
 
 ### Control Panel
 
+```html
+<glass-container type="rounded" border-radius="20" tint-opacity="0.1">
+  <glass-button text="Home" size="16" type="pill" onclick="navigate(text)"></glass-button>
+  <glass-button text="About" size="16" type="pill" onclick="navigate(text)"></glass-button>
+  <glass-button text="Contact" size="16" type="pill" onclick="navigate(text)"></glass-button>
+</glass-container>
+```
+
 ```javascript
-const controlPanel = new Container({
+const controlPanel = Container.fromOptions({
   type: 'rounded',
   borderRadius: 12,
   tintOpacity: 0.6
 })
 
-const playButton = new Button({
+const playButton = Button.fromOptions({
   text: '▶',
   size: 24,
-  type: 'circle',
-  onClick: () => player.play()
+  type: 'circle'
 })
+playButton.addEventListener('click', () => player.play())
 
-controlPanel.addChild(playButton)
+controlPanel.appendChild(playButton)
 ```
 
 ## 🔮 Roadmap

@@ -1,3 +1,5 @@
+import { Container, refreshCanvas } from "./container.js"
+
 // Glass Controls System
 window.glassControls = {
   edgeIntensity: 0.01,
@@ -15,7 +17,7 @@ window.glassControls = {
 }
 
 // Update all glass instances with new parameters
-function updateAllGlassInstances() {
+export function updateAllGlassInstances() {
   Container.instances.forEach(instance => {
     if (instance.gl_refs && instance.gl_refs.gl) {
       const gl = instance.gl_refs.gl
@@ -90,9 +92,11 @@ function setupControlSliders() {
 
     if (slider && valueDisplay) {
       slider.addEventListener('input', e => {
-        const value = parseFloat(e.target.value)
-        window.glassControls[prop] = value
-        valueDisplay.textContent = value.toFixed(3)
+        if (e.target instanceof HTMLInputElement) {
+          const value = parseFloat(e.target.value)
+          window.glassControls[prop] = value
+          valueDisplay.textContent = value.toFixed(3)
+        }
         updateAllGlassInstances()
       })
     }
@@ -102,7 +106,9 @@ function setupControlSliders() {
   const warpToggle = document.getElementById('warpToggle')
   if (warpToggle) {
     warpToggle.addEventListener('change', e => {
-      window.glassControls.warp = e.target.checked
+      if (e.target instanceof HTMLInputElement) {
+        window.glassControls.warp = e.target.checked
+      }
       updateAllGlassInstances()
     })
   }
@@ -111,7 +117,9 @@ function setupControlSliders() {
   const hideButtonsToggle = document.getElementById('hideButtonsToggle')
   if (hideButtonsToggle) {
     hideButtonsToggle.addEventListener('change', e => {
-      window.glassControls.hideButtons = e.target.checked
+      if (e.target instanceof HTMLInputElement) {
+        window.glassControls.hideButtons = e.target.checked
+      }
       toggleButtonsVisibility()
     })
   }
@@ -149,7 +157,7 @@ function randomizeGlassEffects() {
   Object.entries(randomValues).forEach(([key, value]) => {
     if (key === 'warp') {
       const checkbox = document.getElementById('warpToggle')
-      if (checkbox) {
+      if (checkbox instanceof HTMLInputElement) {
         checkbox.checked = value
       }
     } else {
@@ -171,8 +179,8 @@ function randomizeGlassEffects() {
         const slider = document.getElementById(sliderConfig.id)
         const valueDisplay = document.getElementById(sliderConfig.valueId)
 
-        if (slider) {
-          slider.value = value
+        if (slider instanceof HTMLInputElement) {
+          slider.value = value.toString()
         }
         if (valueDisplay) {
           valueDisplay.textContent = value.toFixed(3)
@@ -197,7 +205,7 @@ function toggleButtonsVisibility() {
 
 // Create glass container for controls panel
 function initializeControlsContainer() {
-  window.controlsContainer = new Container({
+  window.controlsContainer = Container.fromOptions({
     borderRadius: 12,
     type: 'rounded',
     tintOpacity: 0.7
@@ -206,15 +214,18 @@ function initializeControlsContainer() {
   // Get the existing controls wrapper and move existing content behind the glass
   const controlsWrapper = document.getElementById('glass-controls-container')
   const controlsContent = document.getElementById('controls-content')
+  if (!controlsContent || !controlsWrapper) {
+    return
+  }
 
   // Remove controls content from wrapper temporarily
   controlsWrapper.removeChild(controlsContent)
 
   // Add glass container to wrapper
-  controlsWrapper.appendChild(window.controlsContainer.element)
+  controlsWrapper.appendChild(window.controlsContainer)
 
   // Add controls content back on top of glass
-  window.controlsContainer.element.appendChild(controlsContent)
+  window.controlsContainer.appendChild(controlsContent)
 
   // Force the container to update its size based on CSS
   setTimeout(() => {
@@ -242,10 +253,16 @@ function setupMobileToggle() {
         toggleButton.classList.add('active')
         toggleButton.setAttribute('aria-expanded', 'true')
       }
+
+      // Refresh the canvas
+      refreshCanvas()
     })
 
     // Close controls when clicking outside on mobile
     document.addEventListener('click', event => {
+      if (!event.target) {
+        return
+      }
       // Only on mobile screens
       if (window.innerWidth <= 768) {
         const isVisible = controlsContainer.classList.contains('mobile-visible')
@@ -266,15 +283,8 @@ function setupMobileToggle() {
 }
 
 // Initialize controls system
-function initializeControls() {
+export function initializeControls() {
   initializeControlsContainer()
   setupControlSliders()
   setupMobileToggle()
-}
-
-// Auto-initialize when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initializeControls)
-} else {
-  initializeControls()
 }

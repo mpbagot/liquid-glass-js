@@ -1,22 +1,46 @@
-class Container {
+import { Button } from './button.js'
+
+function isValidType(value) {
+  return value === 'rounded' || value === 'circle' || value === 'pill'
+}
+
+
+export class Container extends HTMLDivElement {
   static instances = []
   static pageSnapshot = null
   static isCapturing = false
   static waitingForSnapshot = []
 
-  constructor(options = {}) {
+  static observedAttributes = ['borderradius', 'border-radius', 'type', 'tintOpacity', 'tint-opacity']
+
+  static fromOptions (options) {
+    const container = document.createElement('div', { is: 'glass-container' })
+    container.setAttribute('type', options.type ?? 'rounded')
+    container.setAttribute('borderradius', String(options.borderRadius ?? 48))
+    container.setAttribute('tintOpacity', String(options.tintOpacity ?? 0.2))
+
+    return container
+  }
+
+  constructor() {
+    super()
     this.width = 0 // Will be set from DOM
     this.height = 0 // Will be set from DOM
-    this.borderRadius = options.borderRadius || 48
-    this.type = options.type || 'rounded' // "rounded", "circle", or "pill"
-    this.tintOpacity = options.tintOpacity !== undefined ? options.tintOpacity : 0.2
+
+    // Process attributes from the HTML elements
+    const radiusAttr = this.getAttribute('borderradius') ?? this.getAttribute('border-radius') ?? '48'
+    this.borderRadius = parseInt(radiusAttr) || 48
+    const typeAttr = this.getAttribute('type')
+    this.type = isValidType(typeAttr) ? typeAttr : 'rounded' // "rounded", "circle", or "pill"
+    const tintAttr = this.getAttribute('tintopacity') ?? this.getAttribute('tint-opacity') ?? '0.2'
+    this.tintOpacity = Number.isNaN(tintAttr) ? 0.2 : Number(tintAttr)
 
     this.canvas = null
-    this.element = null
     this.gl = null
     this.gl_refs = {}
     this.webglInitialized = false
-    this.children = [] // Child buttons/components
+    this.warp = false
+    this.render = () => {}
 
     // Add to instances
     Container.instances.push(this)
@@ -25,14 +49,24 @@ class Container {
     this.init()
   }
 
-  addChild(child) {
-    this.children.push(child)
-    child.parent = this
-
-    // Add child's element to container
-    if (child.element && this.element) {
-      this.element.appendChild(child.element)
+  attributeChangedCallback(name, oldValue, newValue) {
+    switch (name) {
+      case 'borderradius':
+      case 'border-radius':
+        this.borderRadius = newValue ? parseInt(newValue) : 48
+        break
+      case 'type':
+        this.type = isValidType(newValue) ? newValue : 'rounded'
+        break
+      case 'tintopacity':
+      case 'tint-opacity':
+        Number.isNaN(newValue) ? 0.2 : Number(newValue)
+        break
     }
+  }
+
+  appendChild(child) {
+    const childNode = super.appendChild(child)
 
     // If child is a button, set up nested glass
     if (child instanceof Button) {
@@ -42,28 +76,20 @@ class Container {
     // Update container size based on actual DOM size
     this.updateSizeFromDOM()
 
-    return child
+    return childNode
   }
 
   removeChild(child) {
-    const index = this.children.indexOf(child)
-    if (index > -1) {
-      this.children.splice(index, 1)
-      child.parent = null
-
-      if (child.element && this.element.contains(child.element)) {
-        this.element.removeChild(child.element)
-      }
-
-      // Update container size after removing child
-      this.updateSizeFromDOM()
-    }
+    const childNode = super.removeChild(child)
+    // Update container size after removing child
+    this.updateSizeFromDOM()
+    return childNode
   }
 
   updateSizeFromDOM() {
     // Wait for next frame to ensure DOM layout is complete
     requestAnimationFrame(() => {
-      const rect = this.element.getBoundingClientRect()
+      const rect = this.getBoundingClientRect()
       let newWidth = Math.ceil(rect.width)
       let newHeight = Math.ceil(rect.height)
 
@@ -76,16 +102,18 @@ class Container {
         this.borderRadius = size / 2 // 50% for perfect circle
 
         // Force exact square dimensions
-        this.element.style.width = size + 'px'
-        this.element.style.height = size + 'px'
-        this.element.style.borderRadius = this.borderRadius + 'px'
+        this.style.width = size + 'px'
+        this.style.height = size + 'px'
+        this.style.borderRadius = this.borderRadius + 'px'
       } else if (this.type === 'pill') {
         // For pills, border radius is half the height
         this.borderRadius = newHeight / 2
-        this.element.style.borderRadius = this.borderRadius + 'px'
+        this.style.borderRadius = this.borderRadius + 'px'
+      } else if (this.type === 'rounded') {
+        this.style.borderRadius = this.borderRadius + 'px'
       }
 
-      if (newWidth !== this.width || newHeight !== this.height) {
+      if ((newWidth !== this.width || newHeight !== this.height) && this.canvas) {
         this.width = newWidth
         this.height = newHeight
 
@@ -104,7 +132,7 @@ class Container {
         }
 
         // Update any nested glass children when container size changes
-        this.children.forEach(child => {
+        Array.from(this.children).forEach(child => {
           if (child instanceof Button && child.isNestedGlass && child.gl_refs.gl) {
             const gl = child.gl_refs.gl
 
@@ -133,31 +161,33 @@ class Container {
     // Handle page snapshot
     if (Container.pageSnapshot) {
       // Snapshot already exists, initialize immediately
-      this.initWebGL()
+      const img = new Image()
+      img.src = Container.pageSnapshot.toDataURL()
+      img.onload = () => {
+        this.initWebGL(img)
+      }
     } else if (Container.isCapturing) {
       // Snapshot in progress, add to waiting queue
       Container.waitingForSnapshot.push(this)
     } else {
       // Start snapshot process
-      Container.isCapturing = true
       Container.waitingForSnapshot.push(this)
-      this.capturePageSnapshot()
+      Container.capturePageSnapshot()
     }
   }
 
   createElement() {
     // Create wrapper element with CSS class
-    this.element = document.createElement('div')
-    this.element.className = 'glass-container'
+    this.classList.add('glass-container')
 
     // Add type-specific classes
     if (this.type === 'circle') {
-      this.element.classList.add('glass-container-circle')
+      this.classList.add('glass-container-circle')
     } else if (this.type === 'pill') {
-      this.element.classList.add('glass-container-pill')
+      this.classList.add('glass-container-pill')
     }
 
-    this.element.style.borderRadius = this.borderRadius + 'px'
+    this.style.borderRadius = this.borderRadius + 'px'
 
     // Create canvas (will be sized after DOM layout)
     this.canvas = document.createElement('canvas')
@@ -170,10 +200,13 @@ class Container {
     this.canvas.style.boxShadow = '0 25px 50px rgba(0, 0, 0, 0.25)'
     this.canvas.style.zIndex = '-1' // Canvas behind children
 
-    this.element.appendChild(this.canvas)
+    this.prepend(this.canvas)
   }
 
   setupCanvas() {
+    if (!this.canvas) {
+      return
+    }
     this.gl = this.canvas.getContext('webgl', { preserveDrawingBuffer: true })
     if (!this.gl) {
       console.error('WebGL not supported')
@@ -182,6 +215,9 @@ class Container {
   }
 
   getPosition() {
+    if (!this.canvas) {
+      return { x: 0, y: 0 }
+    }
     // Get actual screen position using getBoundingClientRect
     const rect = this.canvas.getBoundingClientRect()
     return {
@@ -190,8 +226,15 @@ class Container {
     }
   }
 
-  capturePageSnapshot() {
+  static capturePageSnapshot(refreshAll = false) {
     console.log('Capturing page snapshot...')
+
+    Container.pageSnapshot = null
+    Container.isCapturing = true
+    if (refreshAll) {
+      Container.waitingForSnapshot = Container.instances.slice() // All instances need update
+    }
+
     html2canvas(document.body, {
       scale: 1,
       useCORS: true,
@@ -215,11 +258,20 @@ class Container {
         const waitingContainers = Container.waitingForSnapshot.slice()
         Container.waitingForSnapshot = []
 
-        waitingContainers.forEach(container => {
-          if (!container.webglInitialized) {
-            container.initWebGL()
-          }
-        })
+        const img = new Image()
+        img.src = Container.pageSnapshot.toDataURL()
+        img.onload = () => {
+          waitingContainers.forEach(container => {
+            if (!container.webglInitialized) {
+              container.initWebGL(img)
+            } else {
+              container.updateWebGL(img)
+              if (container.render) {
+                container.render()
+              }
+            }
+          })
+        }
       })
       .catch(error => {
         console.error('html2canvas error:', error)
@@ -228,18 +280,36 @@ class Container {
       })
   }
 
-  initWebGL() {
+  updateWebGL(img) {
     if (!Container.pageSnapshot || !this.gl) return
 
-    const img = new Image()
-    img.src = Container.pageSnapshot.toDataURL()
-    img.onload = () => {
-      this.setupShader(img)
-      this.webglInitialized = true
+    // For standalone glass elements, update with new page snapshot
+    const gl = this.gl_refs.gl
+    if (gl) {
+      gl.bindTexture(gl.TEXTURE_2D, this.gl_refs.texture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+
+      // Update texture size uniform
+      gl.uniform2f(this.gl_refs.textureSizeLoc, img.width, img.height)
     }
   }
 
+  initWebGL(img) {
+    this.setupShader(img)
+    this.webglInitialized = true
+    // Loop the children and set up any buttons as nested glass
+    this.childNodes.forEach(child => {
+      // If child is a button, set up nested glass
+      if (child instanceof Button) {
+        child.setupAsNestedGlass()
+      }
+    })
+  }
+
   setupShader(image) {
+    if (!this.gl || !this.canvas) {
+      throw new Error('No WebGL rendering context available on liquid glass container')
+    }
     const gl = this.gl
 
     const vsSource = `
@@ -682,6 +752,9 @@ class Container {
 
   compileShader(gl, type, source) {
     const shader = gl.createShader(type)
+    if (!shader) {
+      throw new Error(`Failed to create WebGL shader with given type: ${type}`)
+    }
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
@@ -690,4 +763,23 @@ class Container {
     }
     return shader
   }
+}
+
+// Handle window resize - recapture page snapshot and update all glass instances
+let resizeTimeout
+window.addEventListener('resize', () => {
+  // Debounce resize events to avoid excessive recapturing
+  clearTimeout(resizeTimeout)
+  resizeTimeout = refreshCanvas()
+})
+
+export function refreshCanvas (delay = 300) {
+  return setTimeout(() => {
+    console.log('Window resized, recapturing page snapshot...')
+
+    Container.capturePageSnapshot(true)
+    Container.instances.forEach(instance => {
+      instance.updateSizeFromDOM()
+    })
+  }, delay)
 }
